@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>上海黄金交易所 · 实时金价</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --border: #21262d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --up: #3fb950;
+      --down: #f85149;
+      --gold: #d4a843;
+      --silver: #adbac7;
+      --platinum: #7dd3fc;
+      --accent: #58a6ff;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: "SF Mono", "JetBrains Mono", Consolas, "Courier New", monospace;
+      min-height: 100vh;
+      padding: 0 0 40px;
+    }
+
+    /* ── 顶栏 ── */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 34px; height: 34px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #d4a843, #a07830);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem;
+    }
+
+    .site-title { font-size: 1rem; font-weight: 700; color: var(--text); letter-spacing: 0.02em; }
+    .site-sub   { font-size: 0.72rem; color: var(--muted); margin-top: 1px; letter-spacing: 0.05em; }
+
+    .topbar-right {
+      display: flex; flex-direction: column; align-items: flex-end; gap: 3px;
+    }
+
+    .live-dot {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 0.72rem; color: var(--up);
+    }
+
+    .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--up);
+      animation: pulse 1.8s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%,100% { opacity: 1; box-shadow: 0 0 0 0 rgba(63,185,80,.5); }
+      50%      { opacity: .7; box-shadow: 0 0 0 5px rgba(63,185,80,0); }
+    }
+
+    .last-update { font-size: 0.7rem; color: var(--muted); }
+
+    /* ── 副标题栏 ── */
+    .subbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 24px;
+      font-size: 0.72rem; color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .exchange-tag {
+      background: rgba(88,166,255,.12);
+      color: var(--accent);
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.68rem;
+      border: 1px solid rgba(88,166,255,.25);
+    }
+
+    .refresh-btn {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-family: inherit;
+      padding: 4px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+      display: flex; align-items: center; gap: 5px;
+      transition: border-color .2s, color .2s;
+    }
+
+    .refresh-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .refresh-btn.spinning .icon { animation: spin .6s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── 卡片区 ── */
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+      padding: 24px;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color .2s;
+    }
+
+    .card:hover { border-color: #30363d; }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      border-radius: 12px 12px 0 0;
+    }
+
+    .card.gold::before    { background: linear-gradient(90deg, #d4a843, #f0c96a); }
+    .card.silver::before  { background: linear-gradient(90deg, #8b949e, #c9d1d9); }
+    .card.platinum::before{ background: linear-gradient(90deg, #7dd3fc, #38bdf8); }
+
+    /* 卡头 */
+    .card-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    .metal-info { display: flex; align-items: center; gap: 10px; }
+
+    .metal-icon {
+      width: 40px; height: 40px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.3rem;
+    }
+
+    .card.gold    .metal-icon { background: rgba(212,168,67,.15); }
+    .card.silver  .metal-icon { background: rgba(173,186,199,.12); }
+    .card.platinum.metal-icon { background: rgba(125,211,252,.12); }
+    .card.platinum .metal-icon { background: rgba(125,211,252,.12); }
+
+    .metal-name { font-size: 1rem; font-weight: 700; color: var(--text); }
+    .metal-code { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+
+    .status-badge {
+      font-size: 0.68rem;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    .status-badge.open   { background: rgba(63,185,80,.15); color: var(--up); border: 1px solid rgba(63,185,80,.3); }
+    .status-badge.closed { background: rgba(139,148,158,.1); color: var(--muted); border: 1px solid rgba(139,148,158,.2); }
+    .status-badge.loading { background: rgba(88,166,255,.1); color: var(--accent); border: 1px solid rgba(88,166,255,.2); }
+
+    /* 主价格 */
+    .price-main {
+      margin-bottom: 16px;
+    }
+
+    .price-value {
+      font-size: 2.2rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1;
+      margin-bottom: 6px;
+      transition: color .3s;
+    }
+
+    .card.gold    .price-value { color: var(--gold); }
+    .card.silver  .price-value { color: var(--silver); }
+    .card.platinum .price-value { color: var(--platinum); }
+
+    .price-value.flash-up   { color: var(--up) !important; }
+    .price-value.flash-down { color: var(--down) !important; }
+
+    .price-unit { font-size: 0.78rem; color: var(--muted); }
+
+    .price-change {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 0.85rem; font-weight: 600;
+    }
+
+    .price-change .change-val { display: flex; align-items: center; gap: 3px; }
+    .change-val.up   { color: var(--up); }
+    .change-val.down { color: var(--down); }
+    .change-val.flat { color: var(--muted); }
+
+    /* 分隔线 */
+    .divider { height: 1px; background: var(--border); margin: 14px 0; }
+
+    /* 细节数据 */
+    .price-details {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .detail-item { }
+
+    .detail-label { font-size: 0.68rem; color: var(--muted); margin-bottom: 3px; text-transform: uppercase; letter-spacing: .05em; }
+    .detail-value { font-size: 0.88rem; color: var(--text); font-weight: 600; }
+
+    /* 单位换算区 */
+    .unit-toggle {
+      display: flex; gap: 6px;
+      margin-top: 14px;
+    }
+
+    .unit-btn {
+      flex: 1;
+      padding: 5px;
+      font-size: 0.7rem;
+      font-family: inherit;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 5px;
+      cursor: pointer;
+      transition: .15s;
+      text-align: center;
+    }
+
+    .unit-btn.active {
+      background: rgba(88,166,255,.1);
+      border-color: rgba(88,166,255,.4);
+      color: var(--accent);
+    }
+
+    /* ── 误差提示 ── */
+    .notice {
+      max-width: 1100px;
+      margin: 0 24px;
+      padding: 10px 16px;
+      background: rgba(210,153,34,.08);
+      border: 1px solid rgba(210,153,34,.25);
+      border-radius: 8px;
+      font-size: 0.76rem;
+      color: #d4a843;
+      line-height: 1.6;
+    }
+
+    /* ── 倒计时 ── */
+    .countdown {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 0.7rem; color: var(--muted);
+    }
+
+    .countdown-bar {
+      width: 80px; height: 3px;
+      background: var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .countdown-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 2px;
+      transition: width 1s linear;
+    }
+
+    /* skeleton */
+    .skeleton {
+      background: linear-gradient(90deg, #1c2128 25%, #21262d 50%, #1c2128 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.2s infinite;
+      border-radius: 4px;
+    }
+
+    @keyframes shimmer {
+      0%   { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* error state */
+    .error-msg {
+      font-size: 0.78rem;
+      color: var(--down);
+      margin-top: 8px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+<!-- 顶栏 -->
+<div class="topbar">
+  <div class="topbar-left">
+    <div class="logo">金</div>
+    <div>
+      <div class="site-title">上海黄金交易所</div>
+      <div class="site-sub">SHANGHAI GOLD EXCHANGE · 实时行情</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="live-dot"><span class="dot"></span>实时数据</div>
+    <div class="last-update" id="lastUpdate">正在获取数据…</div>
+  </div>
+</div>
+
+<!-- 副标题栏 -->
+<div class="subbar">
+  <div style="display:flex;align-items:center;gap:10px;">
+    <span class="exchange-tag">SGE</span>
+    <span>贵金属现货行情 · 价格单位：人民币/克</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:14px;">
+    <div class="countdown">
+      下次刷新
+      <div class="countdown-bar"><div class="countdown-fill" id="countdownFill" style="width:100%"></div></div>
+      <span id="countdownText">30s</span>
+    </div>
+    <button class="refresh-btn" id="refreshBtn" onclick="fetchPrices()">
+      <span class="icon">⟳</span> 立即刷新
+    </button>
+  </div>
+</div>
+
+<!-- 卡片 -->
+<div class="cards">
+
+  <!-- 黄金 -->
+  <div class="card gold" id="card-gold">
+    <div class="card-header">
+      <div class="metal-info">
+        <div class="metal-icon">🥇</div>
+        <div>
+          <div class="metal-name">黄金</div>
+          <div class="metal-code">Au9999 · GOLD</div>
+        </div>
+      </div>
+      <div class="status-badge loading" id="badge-gold">加载中</div>
+    </div>
+    <div class="price-main">
+      <div class="price-value" id="price-gold">—</div>
+      <div class="price-unit">人民币 / <span class="unit-label-gold">克</span></div>
+      <div class="price-change" id="change-gold" style="margin-top:6px;">
+        <span class="change-val flat">—</span>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div class="price-details">
+      <div class="detail-item">
+        <div class="detail-label">今日开盘</div>
+        <div class="detail-value" id="open-gold">—</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">前收盘价</div>
+        <div class="detail-value" id="prev-gold">—</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">今日最高</div>
+        <div class="detail-value" id="high-gold">—</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">今日最低</div>
+        <div class="detail-value" id="low-gold">—</div>
+      </div>
+    </div>
+    <div class="unit-toggle">
+      <button class="unit-btn active" onclick="setUnit('gold','g',this)">元/克</button>
+      <button class="unit-btn" onclick="setUnit('gold','oz',this)">元/盎司</button>
+      <button class="unit-btn" onclick="setUnit('gold','kg',this)">元/千克</button>
+    </div>
+  </div>
+
+  <!-- 白银 -->
+  <div class="card silver" id="card-silver">
+    <div class="card-header">
+      <div class="metal-info">
+        <div class="metal-icon">🥈</div>
+        <div>
+          <div class="metal-name">白银</div>
+          <div class="metal-code">Ag(T+D) · SILVER</div>
+        </div>
+      </div>
+      <div class="status-badge loading" id="badge-silver">加载中</div>
+    </div>
+    <div class="price-main">
+      <div class="price-value" id="price-silver">—</div>
+      <div class="price-unit">人民币 / <span class="unit-label-silver">克</span></div>
+      <div class="price-change" id="change-silver" style="margin-top:6px;">
+        <span class="change-val flat">—</span>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div class="price-details">
+      <div class="detail-item">
+        <div class="detail-label">今日开盘</div>
+        <div class="detail-value" id="open-silver">—</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">前收盘价</div>
+        <div class="detail-value" id="prev-silver">—</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">今日最高</div>
+        <div class="detail-value" id="high-silver">—</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">今日最低</div>
+        <div class="detail-value" id="low-silver">—</div>
+      </div>
+    </div>
+    <div class="unit-toggle">
+      <button class="unit-btn active" onclick="setUnit('silver','g',this)">元/克</button>
+      <button class="unit-btn" onclick="setUnit('silver','oz',this)">元/盎司</button>
+      <button class="unit-btn" onclick="setUnit('silver','kg',this)">元/千克</button>
+    </div>
+  </div>
+
+  <!-- 铂金 -->
+  <div class="card platinum" id="card-platinum">
+    <div class="card-header">
+      <div class="metal-info">
+        <div class="metal-icon">💎</div>
+        <div>
+          <div class="metal-name">铂金</div>
+          <div class="metal-code">Pt9995 · PLATINUM</div>
+        </div>
+      </div>
+      <div class="status-badge loading" id="badge-platinum">加载中</div>
+    </div>
+    <div class="price-main">
+      <div class="price-value" id="price-platinum">—</div>
+      <div class="price-unit">人民币 / <span class="unit-label-platinum">克</span></div>
+      <div class="price-change" id="change-platinum" style="margin-top:6px;">
+        <span class="change-val flat">—</span>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div class="price-details">
+      <div class="detail-item">
+        <div class="detail-label">今日开盘</div>
+        <div class="detail-value" id="open-platinum">—</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">前收盘价</div>
+        <div class="detail-value" id="prev-platinum">—</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">今日最高</div>
+        <div class="detail-value" id="high-platinum">—</div>
+      </div>
+      <div class="detail-item">
+        <div class="detail-label">今日最低</div>
+        <div class="detail-value" id="low-platinum">—</div>
+      </div>
+    </div>
+    <div class="unit-toggle">
+      <button class="unit-btn active" onclick="setUnit('platinum','g',this)">元/克</button>
+      <button class="unit-btn" onclick="setUnit('platinum','oz',this)">元/盎司</button>
+      <button class="unit-btn" onclick="setUnit('platinum','kg',this)">元/千克</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- 提示 -->
+<div class="notice" style="max-width:1052px;margin:0 24px;">
+  ⚠️ 数据来源：国际现货市场（Yahoo Finance）+ 实时美元/人民币汇率换算。
+  与上海黄金交易所官方挂牌价可能存在细微差异，仅供参考，不构成投资建议。
+  <span id="rateInfo"></span>
+</div>
+
+<script>
+  // ── 单位换算状态 ──
+  const units = { gold: 'g', silver: 'g', platinum: 'g' };
+  // 原始数据（人民币/克）
+  const rawData = { gold: null, silver: null, platinum: null };
+
+  const TROY_OZ = 31.1035; // 克/金衡盎司
+
+  function setUnit(metal, unit, btn) {
+    units[metal] = unit;
+    btn.closest('.unit-toggle').querySelectorAll('.unit-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    if (rawData[metal]) renderCard(metal, rawData[metal]);
+  }
+
+  function convertPrice(pricePerGram, unit) {
+    if (unit === 'oz') return pricePerGram * TROY_OZ;
+    if (unit === 'kg') return pricePerGram * 1000;
+    return pricePerGram;
+  }
+
+  function unitLabel(unit) {
+    if (unit === 'oz') return '盎司';
+    if (unit === 'kg') return '千克';
+    return '克';
+  }
+
+  function fmt(val, decimals) {
+    return val.toLocaleString('zh-CN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  }
+
+  function renderCard(metal, data) {
+    const unit = units[metal];
+    const mult = unit === 'oz' ? TROY_OZ : unit === 'kg' ? 1000 : 1;
+    const decimals = unit === 'g' ? (metal === 'silver' ? 3 : 2) : (metal === 'silver' ? 1 : 0);
+
+    const price = data.price * mult;
+    const open  = data.open  * mult;
+    const prev  = data.prev  * mult;
+    const high  = data.high  * mult;
+    const low   = data.low   * mult;
+    const change     = data.price - data.prev;
+    const changePct  = (change / data.prev) * 100;
+    const changeMult = change * mult;
+
+    const priceEl  = document.getElementById(`price-${metal}`);
+    const oldPrice = parseFloat(priceEl.dataset.raw || 0);
+
+    priceEl.textContent = fmt(price, decimals);
+    priceEl.dataset.raw = price;
+    document.querySelector(`.unit-label-${metal}`).textContent = unitLabel(unit);
+
+    // flash
+    if (oldPrice && price !== oldPrice) {
+      const cls = price > oldPrice ? 'flash-up' : 'flash-down';
+      priceEl.classList.add(cls);
+      setTimeout(() => priceEl.classList.remove(cls), 600);
+    }
+
+    // change
+    const dir = change > 0 ? 'up' : change < 0 ? 'down' : 'flat';
+    const arrow = change > 0 ? '▲' : change < 0 ? '▼' : '—';
+    document.getElementById(`change-${metal}`).innerHTML =
+      `<span class="change-val ${dir}">${arrow} ${fmt(Math.abs(changeMult), decimals)}</span>
+       <span class="change-val ${dir}" style="opacity:.8">(${change >= 0 ? '+' : ''}${changePct.toFixed(2)}%)</span>`;
+
+    document.getElementById(`open-${metal}`).textContent = fmt(open, decimals);
+    document.getElementById(`prev-${metal}`).textContent = fmt(prev, decimals);
+    document.getElementById(`high-${metal}`).textContent = fmt(high, decimals);
+    document.getElementById(`low-${metal}`).textContent  = fmt(low, decimals);
+
+    const badge = document.getElementById(`badge-${metal}`);
+    badge.textContent = data.marketOpen ? '交易中' : '已休市';
+    badge.className = 'status-badge ' + (data.marketOpen ? 'open' : 'closed');
+  }
+
+  // ── 获取数据 ──
+  let cnyRate = null;
+
+  async function fetchRate() {
+    const res = await fetch('https://open.er-api.com/v6/latest/USD');
+    const json = await res.json();
+    cnyRate = json.rates.CNY;
+    document.getElementById('rateInfo').textContent = `当前汇率：1 USD = ${cnyRate.toFixed(4)} CNY`;
+    return cnyRate;
+  }
+
+  async function fetchMetal(symbol) {
+    // 通过 allorigins.win 代理绕过 CORS 限制，访问 Yahoo Finance
+    const target = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1d&includePrePost=false`;
+    const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(target)}`;
+    const res = await fetch(proxyUrl);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+    const meta = json.chart.result[0].meta;
+    return {
+      price:      meta.regularMarketPrice,
+      open:       meta.regularMarketOpen  || meta.chartPreviousClose,
+      prev:       meta.chartPreviousClose,
+      high:       meta.regularMarketDayHigh,
+      low:        meta.regularMarketDayLow,
+      marketOpen: meta.marketState === 'REGULAR',
+    };
+  }
+
+  // 将 USD/troy oz → CNY/gram
+  function convertMetal(data, rate) {
+    const factor = rate / TROY_OZ;
+    return {
+      price:      data.price * factor,
+      open:       data.open  * factor,
+      prev:       data.prev  * factor,
+      high:       data.high  * factor,
+      low:        data.low   * factor,
+      marketOpen: data.marketOpen,
+    };
+  }
+
+  async function fetchPrices() {
+    const btn = document.getElementById('refreshBtn');
+    btn.classList.add('spinning');
+
+    try {
+      // 并行获取汇率 + 三种金属
+      const [rate, goldRaw, silverRaw, platRaw] = await Promise.all([
+        fetchRate(),
+        fetchMetal('GC=F'),   // 黄金期货
+        fetchMetal('SI=F'),   // 白银期货
+        fetchMetal('PL=F'),   // 铂金期货
+      ]);
+
+      rawData.gold     = convertMetal(goldRaw,   rate);
+      rawData.silver   = convertMetal(silverRaw, rate);
+      rawData.platinum = convertMetal(platRaw,   rate);
+
+      renderCard('gold',     rawData.gold);
+      renderCard('silver',   rawData.silver);
+      renderCard('platinum', rawData.platinum);
+
+      const now = new Date();
+      document.getElementById('lastUpdate').textContent =
+        `更新于 ${now.toLocaleTimeString('zh-CN')}`;
+
+      resetCountdown();
+    } catch (e) {
+      document.getElementById('lastUpdate').textContent = `获取失败：${e.message}（请检查网络后重试）`;
+      // 给所有卡片显示错误状态
+      ['gold','silver','platinum'].forEach(m => {
+        if (!rawData[m]) {
+          document.getElementById(`badge-${m}`).textContent = '获取失败';
+          document.getElementById(`badge-${m}`).className = 'status-badge closed';
+        }
+      });
+      console.error(e);
+    }
+
+    btn.classList.remove('spinning');
+  }
+
+  // ── 倒计时 30 秒 ──
+  const INTERVAL = 30;
+  let countdownVal = INTERVAL;
+  let countdownTimer;
+  let autoTimer;
+
+  function resetCountdown() {
+    clearInterval(countdownTimer);
+    countdownVal = INTERVAL;
+    updateCountdownUI();
+    countdownTimer = setInterval(() => {
+      countdownVal--;
+      updateCountdownUI();
+      if (countdownVal <= 0) {
+        clearInterval(countdownTimer);
+      }
+    }, 1000);
+  }
+
+  function updateCountdownUI() {
+    document.getElementById('countdownText').textContent = countdownVal + 's';
+    document.getElementById('countdownFill').style.width = (countdownVal / INTERVAL * 100) + '%';
+  }
+
+  // 定时自动刷新
+  function startAutoRefresh() {
+    clearInterval(autoTimer);
+    autoTimer = setInterval(fetchPrices, INTERVAL * 1000);
+  }
+
+  // ── 启动 ──
+  fetchPrices();
+  startAutoRefresh();
+</script>
+</body>
+</html>
